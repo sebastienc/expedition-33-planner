@@ -35,6 +35,11 @@ describe('suggestions', () => {
     expect(plans[0].wear).toHaveLength(3);
   });
 
+  it('shares a small collection across the party', () => {
+    const plans = suggestParty(pictos, own(['Augmented Attack', 'Recovery']), [member('Gustave'), member('Lune')], true);
+    expect(plans.map((p) => p.wear.length)).toEqual([1, 1]);
+  });
+
   it('stays within the points and never doubles a worn Picto as a Lumina', () => {
     const plans = suggestParty(pictos, own(names, true), [member('Gustave', 33), member('Lune', 0)], false);
     for (const plan of plans) {

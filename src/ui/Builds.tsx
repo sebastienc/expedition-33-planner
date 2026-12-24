@@ -93,7 +93,7 @@ export function Builds({ pictos, inventory, party, favourLearning, onParty, onFa
         </article>
       )}
       <p className="hint">
-        Suggestions are rules of thumb, not a damage calculation. The list order decides who gets first pick of a Picto.
+        Suggestions are rules of thumb, not a damage calculation. Characters take turns picking Pictos, in list order.
       </p>
     </section>
   );

@@ -184,9 +184,9 @@ function reason(picto: Picto): string {
 }
 
 /**
- * Suggest a loadout for each party member, in party order: the first member gets
- * first pick of the Pictos. Slots are filled one at a time, each time with the
- * Picto that most improves "worn effects + worn stats + best Luminas".
+ * Suggest a loadout for each party member. Members take turns picking one Picto
+ * at a time, in party order, so a small collection is shared out. Each pick is
+ * the Picto that most improves "worn effects + worn stats + best Luminas".
  */
 export function suggestParty(
   pictos: Picto[],
@@ -198,40 +198,46 @@ export function suggestParty(
   const found = pictos.filter((p) => inventory[p.id]?.found);
   const learned = pictos.filter((p) => inventory[p.id]?.learned);
 
-  return party.map((member) => {
-    const { goal, points } = member;
-    const slotWorth = (p: Picto) =>
-      effectScore(p, goal) +
-      statScore(p, inventory[p.id].level, goal) +
-      (favourLearning && !inventory[p.id].learned ? LEARN_BONUS : 0);
+  const slotWorth = (p: Picto, goal: Goal) =>
+    effectScore(p, goal) +
+    statScore(p, inventory[p.id].level, goal) +
+    (favourLearning && !inventory[p.id].learned ? LEARN_BONUS : 0);
 
+  function nextPick(slots: Picto[], { goal, points }: Member): Picto | undefined {
     // Weigh only the strongest candidates, plus the dearest learned ones (wearing saves points).
-    const free = found.filter((p) => !worn.has(p.id) && !isHarmful(p));
-    const strongest = [...free].sort((a, b) => slotWorth(b) - slotWorth(a)).slice(0, SHORTLIST);
+    const free = found.filter((p) => !worn.has(p.id) && !isHarmful(p) && !slots.some((x) => conflicts(x, p)));
+    const strongest = [...free].sort((a, b) => slotWorth(b, goal) - slotWorth(a, goal)).slice(0, SHORTLIST);
     const dearest = free
       .filter((p) => inventory[p.id].learned && effectScore(p, goal) > 0)
       .sort((a, b) => b.cost - a.cost)
       .slice(0, 10);
-    const shortlist = [...new Set([...strongest, ...dearest])];
 
-    const slots: Picto[] = [];
-    while (slots.length < 3) {
-      let best: { picto: Picto; total: number } | undefined;
-      for (const p of shortlist) {
-        if (slots.includes(p) || slots.some((x) => conflicts(x, p))) continue;
-        const next = [...slots, p];
-        const total = next.reduce((sum, x) => sum + slotWorth(x), 0) + roughValue(learned, points, goal, next);
-        if (!best || total > best.total) best = { picto: p, total };
-      }
-      if (!best || slotWorth(best.picto) <= 0) break;
-      slots.push(best.picto);
+    let best: { picto: Picto; total: number } | undefined;
+    for (const p of new Set([...strongest, ...dearest])) {
+      const next = [...slots, p];
+      const total = next.reduce((sum, x) => sum + slotWorth(x, goal), 0) + roughValue(learned, points, goal, next);
+      if (!best || total > best.total) best = { picto: p, total };
     }
-    slots.forEach((p) => worn.add(p.id));
+    return best && slotWorth(best.picto, goal) > 0 ? best.picto : undefined;
+  }
 
+  const allSlots: Picto[][] = party.map(() => []);
+  for (let round = 0; round < 3; round++) {
+    party.forEach((member, i) => {
+      const pick = nextPick(allSlots[i], member);
+      if (!pick) return;
+      allSlots[i].push(pick);
+      worn.add(pick.id);
+    });
+  }
+
+  return party.map((member, i) => {
+    const { goal, points } = member;
+    const slots = allSlots[i];
     const { chosen } = bestLuminas(learned.filter((l) => !slots.includes(l)), points, goal, slots);
     const luminas = chosen.sort((a, b) => effectScore(b, goal) - effectScore(a, goal));
     const stats = slots.reduce<Stats>(
-      (sum, p) => statsAt(p, inventory[p.id].level).map((v, i) => v + sum[i]) as Stats,
+      (sum, p) => statsAt(p, inventory[p.id].level).map((v, j) => v + sum[j]) as Stats,
       [0, 0, 0, 0],
     );
     return {
