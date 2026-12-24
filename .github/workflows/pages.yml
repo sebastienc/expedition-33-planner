@@ -1,8 +1,12 @@
-# Manual only. GitHub Pages needs a public repo on the free plan, and the
-# published site is public either way.
+# Publishes on every push to main. The published site is public.
 name: Publish to GitHub Pages
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
+concurrency:
+  group: pages
+  cancel-in-progress: true
 permissions:
   contents: read
   pages: write

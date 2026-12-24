@@ -29,9 +29,8 @@ npm run build    # static files in dist/
 
 ## Put it on your phone
 
-Installing needs the app served over HTTPS. Any static host works for `dist/`. For GitHub Pages: make the repo public
-(or use a plan that allows Pages on private repos), set **Settings → Pages → Source** to *GitHub Actions*, then run the
-**Publish to GitHub Pages** workflow. Open the address in Chrome on Android and choose **Install app**.
+Every push to `main` publishes to GitHub Pages (**Settings -> Pages -> Source** must be *GitHub Actions*).
+Open the site in Chrome on Android and choose **Install app**.
 
 ## Data
 
